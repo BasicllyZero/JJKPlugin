@@ -1,0 +1,54 @@
+# JJK plugin settings. Restart the server after editing.
+
+energy:
+  base-max: 100
+  per-level-bonus: 5
+  regen-active-per-second: 1.0
+  regen-idle-per-second: 2.0
+  idle-after-seconds: 5
+
+xp:
+  ability-use: 5
+  mob-kill: 10
+  player-kill: 50
+  survive-fight: 25
+  fight-window-seconds: 30
+
+unlocks:
+  sukuna-finger-drop-chance: 0.10
+  sukuna-finger-unlock-chance: 0.50
+  gojo-totem-window-seconds: 60
+  gojo-unlock-chance: 0.05
+  tenshadows-wolves-needed: 2
+  tenshadows-night-kills-needed: 5
+
+# cost = cursed energy used. cooldown = seconds at 50 energy.
+# Less energy makes the cooldown longer, more energy makes it shorter.
+abilities:
+  dismantle:
+    cost: 25
+    cooldown: 6
+  cleave:
+    cost: 10
+    cooldown: 3
+  shrine:
+    cost: 40
+    cooldown: 15
+  blue:
+    cost: 35
+    cooldown: 8
+  red:
+    cost: 45
+    cooldown: 12
+  infinity:
+    cost: 30
+    cooldown: 10
+  dogs:
+    cost: 15
+    cooldown: 6
+  nue:
+    cost: 20
+    cooldown: 4
+  toad:
+    cost: 15
+    cooldown: 5
