@@ -1,0 +1,10 @@
+name: JJKPlugin
+version: 1.0
+main: com.example.jjk.JJKPlugin
+api-version: 1.12
+author: you
+description: Jujutsu Kaisen cursed technique plugin for Spigot and Paper 1.12.2
+commands:
+  jjk:
+    description: Pick a character and use admin test commands
+    usage: /jjk <pick|unlock|level> ...
