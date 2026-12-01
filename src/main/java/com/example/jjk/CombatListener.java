@@ -5,9 +5,9 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -68,8 +68,8 @@ public class CombatListener implements Listener {
         }
     }
 
-    // Any hit a player lands charges Output. Black Flash can trigger on the hit,
-    // and Jackpot Rush rolls again on every hit while it's active.
+    // Any hit a player lands charges Output (melee and abilities).
+    // Black Flash and Jackpot Rush only apply to melee hits.
     @EventHandler
     public void onHit(EntityDamageByEntityEvent event) {
         Player attacker = attackerOf(event);
@@ -79,30 +79,41 @@ public class CombatListener implements Listener {
         if (event.getEntity().equals(attacker)) {
             return;
         }
+        // Hitting our own Mahoraga does not charge Output
+        if (isOwnMahoraga(event.getEntity())) {
+            return;
+        }
         PlayerData pd = data.get(attacker);
         String key = pd.getCurrent();
         if (key.isEmpty() || !pd.isUnlocked(key)) {
             return;
         }
 
-        double chance = Stats.blackFlashChance(pd.getOutput(key), pd.getFocus());
-        if (chance > 0 && random.nextDouble() < chance) {
-            event.setDamage(event.getDamage() * BLACK_FLASH_MULTIPLIER);
-            pd.setFocus(pd.getFocus() - FOCUS_COST_BLACK_FLASH);
+        boolean melee = event.getDamager() instanceof Player && !AbilityEffects.isAbilityHit();
+        if (melee) {
+            double chance = Stats.blackFlashChance(pd.getOutput(key), pd.getFocus());
+            if (chance > 0 && random.nextDouble() < chance) {
+                event.setDamage(event.getDamage() * BLACK_FLASH_MULTIPLIER);
+                pd.setFocus(pd.getFocus() - FOCUS_COST_BLACK_FLASH);
 
-            LivingEntity victim = (LivingEntity) event.getEntity();
-            Location at = victim.getLocation().add(0, 1, 0);
-            at.getWorld().spawnParticle(Particle.EXPLOSION_NORMAL, at, 40, 0.5, 0.5, 0.5, 0.1);
-            // Heavy slowness for about a second, which works as a short stun
-            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 20, 9));
-            attacker.sendMessage(ChatColor.DARK_RED + "BLACK FLASH!");
-        }
+                LivingEntity victim = (LivingEntity) event.getEntity();
+                Location at = victim.getLocation().add(0, 1, 0);
+                at.getWorld().spawnParticle(Particle.EXPLOSION_NORMAL, at, 40, 0.5, 0.5, 0.5, 0.1);
+                // Heavy slowness for about a second, which works as a short stun
+                victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 20, 9));
+                attacker.sendMessage(ChatColor.DARK_RED + "BLACK FLASH!");
+            }
 
-        if (AbilityEffects.isRushing(attacker.getUniqueId())) {
-            event.setDamage(event.getDamage() * AbilityEffects.jackpotRoll(attacker));
+            if (AbilityEffects.isRushing(attacker.getUniqueId())) {
+                event.setDamage(event.getDamage() * AbilityEffects.jackpotRoll(attacker));
+            }
         }
 
         pd.setOutput(key, pd.getOutput(key) + OUTPUT_PER_HIT);
+    }
+
+    private boolean isOwnMahoraga(Entity e) {
+        return e instanceof IronGolem && "Mahoraga".equals(e.getCustomName());
     }
 
     // Melee hits and projectiles both count as the player's attack
@@ -111,8 +122,8 @@ public class CombatListener implements Listener {
         if (damager instanceof Player) {
             return (Player) damager;
         }
-        if (damager instanceof Projectile) {
-            Object shooter = ((Projectile) damager).getShooter();
+        if (damager instanceof org.bukkit.entity.Projectile) {
+            Object shooter = ((org.bukkit.entity.Projectile) damager).getShooter();
             if (shooter instanceof Player) {
                 return (Player) shooter;
             }
@@ -125,5 +136,6 @@ public class CombatListener implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         lastPos.remove(id);
         stillSeconds.remove(id);
+        AbilityEffects.clearRush(id);
     }
 }
