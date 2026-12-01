@@ -7,4 +7,7 @@ description: Jujutsu Kaisen cursed technique plugin for Spigot and Paper 1.12.2
 commands:
   jjk:
     description: Pick a character and use admin test commands
-    usage: /jjk <pick|unlock|level> ...
+    usage: /jjk <pick|unlock|level|output> ...
+  gamble:
+    description: Gamble 64 Diamonds for a chance at Hakari
+    usage: /gamble
