@@ -25,24 +25,16 @@ public class JackpotListener implements Listener {
     private final JJKPlugin plugin;
     private final DataManager data;
     private final Random random = new Random();
-    private final Map<UUID, Progress> progress = new HashMap<>();
 
-    // In-memory steps for Hakari. Jukebox time and the /gamble unlock are saved in PlayerData.
-    private static class Progress {
-        boolean fightDone;     // popped a totem, then won a fight inside the window
-        boolean diamondsDone;  // had enough Diamonds at least once
-        long popAt;            // when the last totem was popped (0 = no open fight window)
-    }
+    // When the last totem was popped, per player. Kept in memory on purpose:
+    // a restart closes any open fight window.
+    private final Map<UUID, Long> popAt = new HashMap<>();
 
     public JackpotListener(JJKPlugin plugin, DataManager data) {
         this.plugin = plugin;
         this.data = data;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
-    }
-
-    private Progress progress(UUID id) {
-        return progress.computeIfAbsent(id, k -> new Progress());
     }
 
     private int cfgInt(String path, int def) {
@@ -69,11 +61,11 @@ public class JackpotListener implements Listener {
             return;
         }
         Player p = (Player) event.getEntity();
-        Progress pr = progress(p.getUniqueId());
-        if (pr.fightDone) {
+        PlayerData pd = data.get(p);
+        if (pd.isHakariFightDone()) {
             return;
         }
-        pr.popAt = System.currentTimeMillis();
+        popAt.put(p.getUniqueId(), System.currentTimeMillis());
         p.sendMessage(ChatColor.GOLD + "Totem popped. Win the fight within "
                 + (int) cfgDouble("hakari.totem-fight-seconds", 77.7) + " seconds for Hakari progress.");
     }
@@ -85,13 +77,13 @@ public class JackpotListener implements Listener {
         if (killer == null || killer.equals(victim)) {
             return;
         }
-        Progress pr = progress(killer.getUniqueId());
-        if (pr.fightDone || pr.popAt == 0) {
+        Long pop = popAt.remove(killer.getUniqueId());
+        if (pop == null) {
             return;
         }
-        if (System.currentTimeMillis() - pr.popAt <= fightWindowMs()) {
-            pr.fightDone = true;
-            pr.popAt = 0;
+        if (System.currentTimeMillis() - pop <= fightWindowMs()) {
+            PlayerData pd = data.get(killer);
+            pd.setHakariFightDone(true);
             killer.sendMessage(ChatColor.GOLD + "Fight won. Hakari progress: fight done.");
         }
     }
@@ -105,18 +97,17 @@ public class JackpotListener implements Listener {
             if (pd.isGambleUnlocked()) {
                 continue;
             }
-            Progress pr = progress(p.getUniqueId());
 
             if (nearJukebox(p)) {
                 pd.setJukeboxMillis(pd.getJukeboxMillis() + 1000L);
             }
 
-            if (!pr.diamondsDone && countDiamonds(p) >= diamondsNeeded) {
-                pr.diamondsDone = true;
+            if (!pd.isHakariDiamondsDone() && countDiamonds(p) >= diamondsNeeded) {
+                pd.setHakariDiamondsDone(true);
                 p.sendMessage(ChatColor.AQUA + "You have enough Diamonds for Hakari's gamble.");
             }
 
-            if (pr.fightDone && pr.diamondsDone && pd.getJukeboxMillis() >= jukeboxMs()) {
+            if (pd.isHakariFightDone() && pd.isHakariDiamondsDone() && pd.getJukeboxMillis() >= jukeboxMs()) {
                 pd.setGambleUnlocked(true);
                 p.sendMessage(ChatColor.GOLD + "All Hakari requirements are done. Use /gamble to try for Hakari.");
             }
