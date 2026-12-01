@@ -31,6 +31,7 @@ public class JJKPlugin extends JavaPlugin implements Listener {
     private AbilityManager abilityManager;
     private UnlockListener unlockListener;
     private CombatListener combatListener;
+    private JackpotListener jackpotListener;
     private final Random random = new Random();
 
     @Override
@@ -42,10 +43,15 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         abilityManager = new AbilityManager(this, dataManager);
         unlockListener = new UnlockListener(this, dataManager);
         combatListener = new CombatListener(this, dataManager);
+        // JackpotListener registers its own events and tick in its constructor
+        jackpotListener = new JackpotListener(this, dataManager);
 
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(unlockListener, this);
         getServer().getPluginManager().registerEvents(combatListener, this);
+
+        getCommand("jjk").setExecutor(this);
+        getCommand("gamble").setExecutor(this);
 
         // Energy regen and action bar, every 0.5 seconds
         Bukkit.getScheduler().runTaskTimer(this, abilityManager::tick, 10L, 10L);
@@ -85,7 +91,7 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             int level = pd.getLevel(current);
             p.sendMessage(ChatColor.GOLD + "Level up! " + ChatColor.AQUA + ItemManager.characterName(current)
                     + ChatColor.GOLD + " is now level " + level + ".");
-                        if (level == 5 || level == 10 || level == 40 || level == 50 || level == 60) {
+            if (level == 5 || level == 10 || level == 40 || level == 50 || level == 60) {
                 p.sendMessage(ChatColor.GOLD + "New ability unlocked!");
             }
         }
@@ -107,6 +113,10 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             case "tenshadows":
             case "shadows":
                 return "tenshadows";
+            case "hakari":
+            case "jackpot":
+            case "hakarijackpot":
+                return "hakari";
             default:
                 return null;
         }
@@ -124,7 +134,7 @@ public class JJKPlugin extends JavaPlugin implements Listener {
     }
 
     private void invalidCharacter(Player p) {
-        p.sendMessage(ChatColor.RED + "Unknown character. Try: Sukuna, Gojo, or Megumi (Ten Shadows).");
+        p.sendMessage(ChatColor.RED + "Unknown character. Try: Sukuna, Gojo, Megumi, or Hakari.");
     }
 
     // ---------- Commands ----------
@@ -136,6 +146,12 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             return true;
         }
         Player p = (Player) sender;
+
+        if (command.getName().equalsIgnoreCase("gamble")) {
+            jackpotListener.gamble(p);
+            return true;
+        }
+
         if (args.length == 0) {
             sendHelp(p);
             return true;
@@ -162,10 +178,11 @@ public class JJKPlugin extends JavaPlugin implements Listener {
 
     private void sendHelp(Player p) {
         p.sendMessage(ChatColor.GOLD + "JJK commands:");
-        p.sendMessage(ChatColor.GRAY + "/jjk pick <Sukuna|Gojo|Megumi>  (CT names also work)");
+        p.sendMessage(ChatColor.GRAY + "/jjk pick <Sukuna|Gojo|Megumi|Hakari>  (CT names also work)");
         p.sendMessage(ChatColor.GRAY + "/jjk unlock [player] <character>  (admin)");
         p.sendMessage(ChatColor.GRAY + "/jjk level [player] <character> <1-100>  (admin)");
         p.sendMessage(ChatColor.GRAY + "/jjk output [player] <character> <0-100>  (admin)");
+        p.sendMessage(ChatColor.GRAY + "/gamble  (after Hakari's requirements are done)");
     }
 
     private void pick(Player p, String[] args) {
