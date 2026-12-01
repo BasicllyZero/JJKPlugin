@@ -1,6 +1,7 @@
 package com.example.jjk;
 
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.World;
@@ -18,16 +19,30 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 
 public final class AbilityEffects {
 
     public static final double TARGET_RANGE = 20.0;
 
+    // Hakari's Jackpot Rush: players currently rolling again on every hit, and when it ends
+    private static final Map<UUID, Long> RUSH_UNTIL = new HashMap<>();
+
     private AbilityEffects() {
+    }
+
+    // ---------- Rush state (CombatListener reads this) ----------
+
+    public static boolean isRushing(UUID id) {
+        Long until = RUSH_UNTIL.get(id);
+        return until != null && System.currentTimeMillis() < until;
     }
 
     // ---------- Targeting helpers ----------
@@ -150,6 +165,31 @@ public final class AbilityEffects {
         }
     }
 
+    // ---------- Jackpot rolls (Hakari) ----------
+
+    // Most rolls are weak, some are strong, and 1 in 100 is a JACKPOT (4x)
+    public static double jackpotRoll(Player p) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        double roll = r.nextDouble();
+        if (roll < 0.60) {
+            return 0.5 + r.nextDouble() * 0.5;
+        }
+        if (roll < 0.90) {
+            return 1.0 + r.nextDouble() * 0.5;
+        }
+        if (roll < 0.99) {
+            return 1.5 + r.nextDouble();
+        }
+        if (p != null) {
+            p.sendMessage(ChatColor.GOLD + "JACKPOT!");
+        }
+        return 4.0;
+    }
+
+    private static void jackpotHit(Player p, LivingEntity e, double dmg) {
+        e.damage(dmg * jackpotRoll(p), p);
+    }
+
     // ---------- Dispatch ----------
 
     // dmg is the already-scaled damage for this cast (level and Output applied)
@@ -190,6 +230,18 @@ public final class AbilityEffects {
                 break;
             case MAHORAGA:
                 mahoraga(plugin, p, dmg);
+                break;
+            case SLOT_STRIKE:
+                slotStrike(plugin, p, variant, dmg);
+                break;
+            case LUCKY_SEVEN:
+                luckySeven(p, variant, dmg);
+                break;
+            case JACKPOT_DOMAIN:
+                jackpotDomain(plugin, p, variant, dmg);
+                break;
+            case JACKPOT_RUSH:
+                jackpotRush(p, dmg);
                 break;
             default:
                 break;
@@ -502,5 +554,115 @@ public final class AbilityEffects {
                 g.remove();
             }
         }, 400L);
+    }
+
+    // ---------- Hakari (Jackpot) ----------
+
+    // Triple: three quick cone hits, each rolled. Burst: one heavy roll in front with knockback.
+    private static void slotStrike(final JavaPlugin plugin, final Player p, int variant, final double dmg) {
+        if (variant == 1) {
+            Location eye = p.getEyeLocation();
+            Vector d = eye.getDirection().normalize();
+            Location point = eye.clone().add(d.clone().multiply(3));
+            point.getWorld().spawnParticle(Particle.EXPLOSION_LARGE, point, 1);
+            for (LivingEntity e : enemiesNear(p, point, 3.0)) {
+                jackpotHit(p, e, dmg * 1.4);
+                Vector push = e.getLocation().toVector().subtract(point.toVector());
+                if (push.lengthSquared() > 0.01) {
+                    e.setVelocity(push.normalize().multiply(1.0).setY(0.4));
+                }
+            }
+            return;
+        }
+        new BukkitRunnable() {
+            int hits = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline() || hits >= 3) {
+                    cancel();
+                    return;
+                }
+                Location eye = p.getEyeLocation();
+                Vector d = eye.getDirection().normalize();
+                p.getWorld().spawnParticle(Particle.SWEEP_ATTACK, eye.clone().add(d.clone().multiply(1.5)), 1);
+                for (LivingEntity e : enemiesNear(p, p.getLocation(), 4.0)) {
+                    if (inFront(d, eye, e, 0.3)) {
+                        jackpotHit(p, e, dmg * 0.6);
+                    }
+                }
+                hits++;
+            }
+        }.runTaskTimer(plugin, 0L, 6L);
+    }
+
+    // Spread: a wide cone of rolls. Pierce: a long line that hits everything in it.
+    private static void luckySeven(Player p, int variant, double dmg) {
+        Location eye = p.getEyeLocation();
+        Vector d = eye.getDirection().normalize();
+        if (variant == 1) {
+            Set<LivingEntity> hit = new HashSet<>();
+            for (double i = 1; i <= 25; i += 0.75) {
+                Location point = eye.clone().add(d.clone().multiply(i));
+                point.getWorld().spawnParticle(Particle.FIREWORKS_SPARK, point, 2);
+                hit.addAll(enemiesNear(p, point, 1.5));
+            }
+            for (LivingEntity e : hit) {
+                jackpotHit(p, e, dmg * 1.2);
+            }
+        } else {
+            for (double i = 1; i <= 14; i += 1) {
+                eye.getWorld().spawnParticle(Particle.FIREWORKS_SPARK, eye.clone().add(d.clone().multiply(i)), 2);
+            }
+            for (LivingEntity e : enemiesNear(p, p.getLocation(), 14)) {
+                if (inFront(d, eye, e, 0.5)) {
+                    jackpotHit(p, e, dmg);
+                }
+            }
+        }
+    }
+
+    // Spin: every 2 seconds, each enemy in the field is rolled and slowed.
+    // Lock: no rolls, but a heavy slow and weakness for the whole field.
+    private static void jackpotDomain(final JavaPlugin plugin, final Player p, final int variant, final double dmg) {
+        new BukkitRunnable() {
+            int ticks = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline() || ticks >= 160) {
+                    cancel();
+                    return;
+                }
+                Location c = p.getLocation();
+                if (ticks % 10 == 0) {
+                    c.getWorld().spawnParticle(Particle.SPELL_WITCH, c.clone().add(0, 1, 0), 40, 6, 1, 6, 0);
+                }
+                if (ticks % 40 == 0) {
+                    for (LivingEntity e : enemiesNear(p, c, 7)) {
+                        if (variant == 1) {
+                            e.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 50, 2));
+                            e.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 50, 0));
+                            e.damage(dmg * 0.3, p);
+                        } else {
+                            e.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 50, 0));
+                            jackpotHit(p, e, dmg * 0.8);
+                        }
+                    }
+                }
+                ticks++;
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    // Awakening: an instant big roll on everything nearby, then 10 seconds where
+    // every hit you land rolls again (CombatListener checks isRushing).
+    private static void jackpotRush(Player p, double dmg) {
+        RUSH_UNTIL.put(p.getUniqueId(), System.currentTimeMillis() + 10_000L);
+        Location c = p.getLocation();
+        c.getWorld().spawnParticle(Particle.FIREWORKS_SPARK, c.clone().add(0, 1, 0), 120, 4, 2, 4, 0.2);
+        for (LivingEntity e : enemiesNear(p, c, 6)) {
+            jackpotHit(p, e, dmg * 2.0);
+        }
     }
 }
