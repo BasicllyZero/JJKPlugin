@@ -68,7 +68,8 @@ public class CombatListener implements Listener {
         }
     }
 
-    // Any hit a player lands charges Output. Black Flash can trigger on the hit.
+    // Any hit a player lands charges Output. Black Flash can trigger on the hit,
+    // and Jackpot Rush rolls again on every hit while it's active.
     @EventHandler
     public void onHit(EntityDamageByEntityEvent event) {
         Player attacker = attackerOf(event);
@@ -95,6 +96,10 @@ public class CombatListener implements Listener {
             // Heavy slowness for about a second, which works as a short stun
             victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 20, 9));
             attacker.sendMessage(ChatColor.DARK_RED + "BLACK FLASH!");
+        }
+
+        if (AbilityEffects.isRushing(attacker.getUniqueId())) {
+            event.setDamage(event.getDamage() * AbilityEffects.jackpotRoll(attacker));
         }
 
         pd.setOutput(key, pd.getOutput(key) + OUTPUT_PER_HIT);
