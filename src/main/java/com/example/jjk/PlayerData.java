@@ -6,20 +6,24 @@ import java.util.UUID;
 
 public class PlayerData {
 
-    public static final int MAX_LEVEL = 10;
-    public static final int XP_STEP = 100; // XP to go from level N to N+1 is N * 100
-    public static final String[] CHARACTER_KEYS = {"sukuna", "gojo", "tenshadows"};
+    public static final int MAX_LEVEL = Stats.MAX_LEVEL;
+    public static final String[] CHARACTER_KEYS = {"sukuna", "gojo", "tenshadows", "hakari"};
 
     private final UUID uuid;
     private String name;
     private String current = "";
     private int wolvesTamed;
     private int nightKills;
-    private double energy = 100.0; // runtime only, refills after a restart
+    private long jukeboxMillis;      // Hakari: time spent near a jukebox
+    private boolean gambleUnlocked;  // Hakari: requirements done, /gamble is available
+    private double energy = 100.0;   // runtime only
+    private double focus = 0.0;      // runtime only
 
     private final Map<String, Boolean> unlocked = new HashMap<>();
     private final Map<String, Integer> levels = new HashMap<>();
     private final Map<String, Integer> xp = new HashMap<>();
+    private final Map<String, Double> output = new HashMap<>();
+    private final Map<String, Integer> variants = new HashMap<>();
 
     public PlayerData(UUID uuid, String name) {
         this.uuid = uuid;
@@ -62,12 +66,36 @@ public class PlayerData {
         this.nightKills = nightKills;
     }
 
+    public long getJukeboxMillis() {
+        return jukeboxMillis;
+    }
+
+    public void setJukeboxMillis(long jukeboxMillis) {
+        this.jukeboxMillis = jukeboxMillis;
+    }
+
+    public boolean isGambleUnlocked() {
+        return gambleUnlocked;
+    }
+
+    public void setGambleUnlocked(boolean gambleUnlocked) {
+        this.gambleUnlocked = gambleUnlocked;
+    }
+
     public double getEnergy() {
         return energy;
     }
 
     public void setEnergy(double energy) {
         this.energy = energy;
+    }
+
+    public double getFocus() {
+        return focus;
+    }
+
+    public void setFocus(double focus) {
+        this.focus = Math.max(0, Math.min(Stats.MAX_FOCUS, focus));
     }
 
     public boolean isUnlocked(String character) {
@@ -94,6 +122,24 @@ public class PlayerData {
         xp.put(character, value);
     }
 
+    // Output is kept per character, from 0 to 100
+    public double getOutput(String character) {
+        return output.getOrDefault(character, 0.0);
+    }
+
+    public void setOutput(String character, double value) {
+        output.put(character, Math.max(0, Math.min(Stats.MAX_OUTPUT, value)));
+    }
+
+    // Each ability remembers which variant the player picked (0 is the default)
+    public int getVariant(String abilityKey) {
+        return variants.getOrDefault(abilityKey, 0);
+    }
+
+    public void setVariant(String abilityKey, int index) {
+        variants.put(abilityKey, index);
+    }
+
     // Adds XP to a character and returns how many levels were gained
     public int addXp(String character, int amount) {
         if (!isUnlocked(character)) {
@@ -105,8 +151,8 @@ public class PlayerData {
         }
         int total = getXp(character) + amount;
         int gained = 0;
-        while (level < MAX_LEVEL && total >= level * XP_STEP) {
-            total -= level * XP_STEP;
+        while (level < MAX_LEVEL && total >= Stats.xpToNext(level)) {
+            total -= Stats.xpToNext(level);
             level++;
             gained++;
         }
