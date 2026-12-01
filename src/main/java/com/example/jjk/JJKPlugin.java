@@ -85,7 +85,7 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             int level = pd.getLevel(current);
             p.sendMessage(ChatColor.GOLD + "Level up! " + ChatColor.AQUA + ItemManager.characterName(current)
                     + ChatColor.GOLD + " is now level " + level + ".");
-            if (level == 5 || level == 10 || level == 40 || level == 60) {
+                        if (level == 5 || level == 10 || level == 40 || level == 50 || level == 60) {
                 p.sendMessage(ChatColor.GOLD + "New ability unlocked!");
             }
         }
