@@ -45,11 +45,17 @@ public class DataManager {
             d.setCurrent(s.getString("current", ""));
             d.setWolvesTamed(s.getInt("wolves-tamed", 0));
             d.setNightKills(s.getInt("night-kills", 0));
+            d.setJukeboxMillis(s.getLong("jukebox-millis", 0L));
+            d.setGambleUnlocked(s.getBoolean("gamble-unlocked", false));
             for (String c : PlayerData.CHARACTER_KEYS) {
                 String base = "characters." + c + ".";
                 d.setUnlocked(c, s.getBoolean(base + "unlocked", false));
                 d.setLevel(c, s.getInt(base + "level", 1));
                 d.setXp(c, s.getInt(base + "xp", 0));
+                d.setOutput(c, s.getDouble(base + "output", 0.0));
+            }
+            for (Ability a : Ability.values()) {
+                d.setVariant(a.getKey(), s.getInt("variants." + a.getKey(), 0));
             }
             cache.put(uuid, d);
         }
@@ -69,11 +75,17 @@ public class DataManager {
             yml.set(base + ".current", d.getCurrent());
             yml.set(base + ".wolves-tamed", d.getWolvesTamed());
             yml.set(base + ".night-kills", d.getNightKills());
+            yml.set(base + ".jukebox-millis", d.getJukeboxMillis());
+            yml.set(base + ".gamble-unlocked", d.isGambleUnlocked());
             for (String c : PlayerData.CHARACTER_KEYS) {
                 String cbase = base + ".characters." + c;
                 yml.set(cbase + ".unlocked", d.isUnlocked(c));
                 yml.set(cbase + ".level", d.getLevel(c));
                 yml.set(cbase + ".xp", d.getXp(c));
+                yml.set(cbase + ".output", d.getOutput(c));
+            }
+            for (Ability a : Ability.values()) {
+                yml.set(base + ".variants." + a.getKey(), d.getVariant(a.getKey()));
             }
         }
         plugin.getDataFolder().mkdirs();
