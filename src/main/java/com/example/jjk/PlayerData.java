@@ -14,10 +14,12 @@ public class PlayerData {
     private String current = "";
     private int wolvesTamed;
     private int nightKills;
-    private long jukeboxMillis;      // Hakari: time spent near a jukebox
-    private boolean gambleUnlocked;  // Hakari: requirements done, /gamble is available
-    private double energy = 100.0;   // runtime only
-    private double focus = 0.0;      // runtime only
+    private long jukeboxMillis;        // Hakari: time spent near a jukebox
+    private boolean gambleUnlocked;    // Hakari: requirements done, /gamble is available
+    private boolean hakariFightDone;   // Hakari: popped a totem, then won a fight in time
+    private boolean hakariDiamondsDone; // Hakari: had 64 Diamonds at least once
+    private double energy = 100.0;     // runtime only
+    private double focus = 0.0;        // runtime only
 
     private final Map<String, Boolean> unlocked = new HashMap<>();
     private final Map<String, Integer> levels = new HashMap<>();
@@ -80,6 +82,22 @@ public class PlayerData {
 
     public void setGambleUnlocked(boolean gambleUnlocked) {
         this.gambleUnlocked = gambleUnlocked;
+    }
+
+    public boolean isHakariFightDone() {
+        return hakariFightDone;
+    }
+
+    public void setHakariFightDone(boolean hakariFightDone) {
+        this.hakariFightDone = hakariFightDone;
+    }
+
+    public boolean isHakariDiamondsDone() {
+        return hakariDiamondsDone;
+    }
+
+    public void setHakariDiamondsDone(boolean hakariDiamondsDone) {
+        this.hakariDiamondsDone = hakariDiamondsDone;
     }
 
     public double getEnergy() {
