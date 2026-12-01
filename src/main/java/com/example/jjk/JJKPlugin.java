@@ -14,6 +14,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -25,12 +26,11 @@ import java.util.Random;
 
 public class JJKPlugin extends JavaPlugin implements Listener {
 
-    public static final String[] CHARACTERS = {"sukuna", "gojo", "tenshadows"};
-
     private DataManager dataManager;
     private ItemManager itemManager;
     private AbilityManager abilityManager;
     private UnlockListener unlockListener;
+    private CombatListener combatListener;
     private final Random random = new Random();
 
     @Override
@@ -41,14 +41,17 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         itemManager = new ItemManager();
         abilityManager = new AbilityManager(this, dataManager);
         unlockListener = new UnlockListener(this, dataManager);
+        combatListener = new CombatListener(this, dataManager);
 
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(unlockListener, this);
+        getServer().getPluginManager().registerEvents(combatListener, this);
 
         // Energy regen and action bar, every 0.5 seconds
         Bukkit.getScheduler().runTaskTimer(this, abilityManager::tick, 10L, 10L);
-        // Survival XP check, every second
+        // Survival XP check and Focus charging, every second
         Bukkit.getScheduler().runTaskTimer(this, unlockListener::tick, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, combatListener::tick, 20L, 20L);
         // Autosave every 5 minutes
         Bukkit.getScheduler().runTaskTimer(this, dataManager::save, 6000L, 6000L);
 
@@ -82,10 +85,46 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             int level = pd.getLevel(current);
             p.sendMessage(ChatColor.GOLD + "Level up! " + ChatColor.AQUA + ItemManager.characterName(current)
                     + ChatColor.GOLD + " is now level " + level + ".");
-            if (level == 5 || level == 10) {
+            if (level == 5 || level == 10 || level == 40 || level == 60) {
                 p.sendMessage(ChatColor.GOLD + "New ability unlocked!");
             }
         }
+    }
+
+    // ---------- Character names ----------
+
+    // Accepts the character name or the CT name, with or without spaces. Returns null if unknown.
+    static String resolveCharacter(String input) {
+        String s = input.toLowerCase().replace(" ", "");
+        switch (s) {
+            case "sukuna":
+            case "shrine":
+                return "sukuna";
+            case "gojo":
+            case "limitless":
+                return "gojo";
+            case "megumi":
+            case "tenshadows":
+            case "shadows":
+                return "tenshadows";
+            default:
+                return null;
+        }
+    }
+
+    private static String joinFrom(String[] args, int from) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = from; i < args.length; i++) {
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(args[i]);
+        }
+        return sb.toString();
+    }
+
+    private void invalidCharacter(Player p) {
+        p.sendMessage(ChatColor.RED + "Unknown character. Try: Sukuna, Gojo, or Megumi (Ten Shadows).");
     }
 
     // ---------- Commands ----------
@@ -111,6 +150,9 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             case "level":
                 adminLevel(p, args);
                 break;
+            case "output":
+                adminOutput(p, args);
+                break;
             default:
                 sendHelp(p);
                 break;
@@ -120,22 +162,10 @@ public class JJKPlugin extends JavaPlugin implements Listener {
 
     private void sendHelp(Player p) {
         p.sendMessage(ChatColor.GOLD + "JJK commands:");
-        p.sendMessage(ChatColor.GRAY + "/jjk pick <sukuna|gojo|tenshadows>");
+        p.sendMessage(ChatColor.GRAY + "/jjk pick <Sukuna|Gojo|Megumi>  (CT names also work)");
         p.sendMessage(ChatColor.GRAY + "/jjk unlock [player] <character>  (admin)");
-        p.sendMessage(ChatColor.GRAY + "/jjk level [player] <character> <1-10>  (admin)");
-    }
-
-    private boolean isCharacter(String key) {
-        for (String c : CHARACTERS) {
-            if (c.equals(key)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void invalidCharacter(Player p) {
-        p.sendMessage(ChatColor.RED + "Unknown character. Options: sukuna, gojo, tenshadows");
+        p.sendMessage(ChatColor.GRAY + "/jjk level [player] <character> <1-100>  (admin)");
+        p.sendMessage(ChatColor.GRAY + "/jjk output [player] <character> <0-100>  (admin)");
     }
 
     private void pick(Player p, String[] args) {
@@ -143,8 +173,8 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             sendHelp(p);
             return;
         }
-        String key = args[1].toLowerCase();
-        if (!isCharacter(key)) {
+        String key = resolveCharacter(joinFrom(args, 1));
+        if (key == null) {
             invalidCharacter(p);
             return;
         }
@@ -166,13 +196,13 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             return;
         }
         Player target;
-        String key;
+        String name;
         if (args.length == 2) {
             target = p;
-            key = args[1];
+            name = args[1];
         } else if (args.length == 3) {
             target = Bukkit.getPlayer(args[1]);
-            key = args[2];
+            name = args[2];
             if (target == null) {
                 p.sendMessage(ChatColor.RED + "That player is not online.");
                 return;
@@ -181,15 +211,16 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             sendHelp(p);
             return;
         }
-        key = key.toLowerCase();
-        if (!isCharacter(key)) {
+        String key = resolveCharacter(name);
+        if (key == null) {
             invalidCharacter(p);
             return;
         }
         dataManager.get(target).setUnlocked(key, true);
         target.sendMessage(ChatColor.GOLD + "Unlocked " + ItemManager.characterName(key) + ".");
         if (target != p) {
-            p.sendMessage(ChatColor.GOLD + "Unlocked " + ItemManager.characterName(key) + " for " + target.getName() + ".");
+            p.sendMessage(ChatColor.GOLD + "Unlocked " + ItemManager.characterName(key)
+                    + " for " + target.getName() + ".");
         }
     }
 
@@ -199,15 +230,15 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             return;
         }
         Player target;
-        String key;
+        String name;
         String levelText;
         if (args.length == 3) {
             target = p;
-            key = args[1];
+            name = args[1];
             levelText = args[2];
         } else if (args.length == 4) {
             target = Bukkit.getPlayer(args[1]);
-            key = args[2];
+            name = args[2];
             levelText = args[3];
             if (target == null) {
                 p.sendMessage(ChatColor.RED + "That player is not online.");
@@ -217,8 +248,8 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             sendHelp(p);
             return;
         }
-        key = key.toLowerCase();
-        if (!isCharacter(key)) {
+        String key = resolveCharacter(name);
+        if (key == null) {
             invalidCharacter(p);
             return;
         }
@@ -241,6 +272,52 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         if (target != p) {
             p.sendMessage(ChatColor.GOLD + target.getName() + "'s " + ItemManager.characterName(key)
                     + " is now level " + level + ".");
+        }
+    }
+
+    // Sets Output directly, so Awakening can be tested without grinding
+    private void adminOutput(Player p, String[] args) {
+        if (!p.isOp()) {
+            p.sendMessage(ChatColor.RED + "Admins only.");
+            return;
+        }
+        Player target;
+        String name;
+        String valueText;
+        if (args.length == 3) {
+            target = p;
+            name = args[1];
+            valueText = args[2];
+        } else if (args.length == 4) {
+            target = Bukkit.getPlayer(args[1]);
+            name = args[2];
+            valueText = args[3];
+            if (target == null) {
+                p.sendMessage(ChatColor.RED + "That player is not online.");
+                return;
+            }
+        } else {
+            sendHelp(p);
+            return;
+        }
+        String key = resolveCharacter(name);
+        if (key == null) {
+            invalidCharacter(p);
+            return;
+        }
+        double value;
+        try {
+            value = Double.parseDouble(valueText);
+        } catch (NumberFormatException e) {
+            p.sendMessage(ChatColor.RED + "Output must be a number from 0 to " + (int) Stats.MAX_OUTPUT + ".");
+            return;
+        }
+        PlayerData pd = dataManager.get(target);
+        pd.setOutput(key, value);
+        target.sendMessage(ChatColor.GOLD + ItemManager.characterName(key) + " Output is now "
+                + (int) pd.getOutput(key) + ".");
+        if (target != p) {
+            p.sendMessage(ChatColor.GOLD + target.getName() + "'s Output is now " + (int) pd.getOutput(key) + ".");
         }
     }
 
@@ -299,6 +376,20 @@ public class JJKPlugin extends JavaPlugin implements Listener {
             }
             consumeOne(p);
             useFinger(p);
+        }
+    }
+
+    // F (swap hands) cycles the variant of the current ability while holding the Netherstar
+    @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent event) {
+        ItemStack held = event.getMainHandItem();
+        if (!itemManager.isCharacterItem(held)) {
+            return;
+        }
+        event.setCancelled(true);
+        Player p = event.getPlayer();
+        if (itemManager.isOwnedBy(held, p)) {
+            abilityManager.cycleVariant(p);
         }
     }
 
