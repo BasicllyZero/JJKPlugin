@@ -32,17 +32,39 @@ public final class AbilityEffects {
 
     public static final double TARGET_RANGE = 20.0;
 
-    // Hakari's Jackpot Rush: players currently rolling again on every hit, and when it ends
+    // Hakari's Jackpot Rush: players currently rolling again on melee hits, and when it ends
     private static final Map<UUID, Long> RUSH_UNTIL = new HashMap<>();
+
+    // True only while an ability is dealing damage. Bukkit fires the damage event synchronously,
+    // so CombatListener can read this to tell ability hits apart from melee hits.
+    private static boolean abilityHit = false;
 
     private AbilityEffects() {
     }
 
-    // ---------- Rush state (CombatListener reads this) ----------
+    // ---------- State read by CombatListener ----------
+
+    public static boolean isAbilityHit() {
+        return abilityHit;
+    }
 
     public static boolean isRushing(UUID id) {
         Long until = RUSH_UNTIL.get(id);
         return until != null && System.currentTimeMillis() < until;
+    }
+
+    public static void clearRush(UUID id) {
+        RUSH_UNTIL.remove(id);
+    }
+
+    // Every ability hit goes through here
+    private static void hurt(Player p, LivingEntity e, double amount) {
+        abilityHit = true;
+        try {
+            e.damage(amount, p);
+        } finally {
+            abilityHit = false;
+        }
     }
 
     // ---------- Targeting helpers ----------
@@ -143,7 +165,7 @@ public final class AbilityEffects {
     private static void explode(Player p, Location center, double radius, double damage, double knockback) {
         center.getWorld().spawnParticle(Particle.EXPLOSION_LARGE, center, 2);
         for (LivingEntity e : enemiesNear(p, center, radius)) {
-            e.damage(damage, p);
+            hurt(p, e, damage);
             Vector push = e.getLocation().toVector().subtract(center.toVector());
             if (push.lengthSquared() < 0.01) {
                 push = new Vector(0, 1, 0);
@@ -161,7 +183,7 @@ public final class AbilityEffects {
                 continue;
             }
             e.setVelocity(pull.normalize().multiply(strength));
-            e.damage(damage, p);
+            hurt(p, e, damage);
         }
     }
 
@@ -187,7 +209,7 @@ public final class AbilityEffects {
     }
 
     private static void jackpotHit(Player p, LivingEntity e, double dmg) {
-        e.damage(dmg * jackpotRoll(p), p);
+        hurt(p, e, dmg * jackpotRoll(p));
     }
 
     // ---------- Dispatch ----------
@@ -272,7 +294,7 @@ public final class AbilityEffects {
             }
         }
         for (LivingEntity e : hit) {
-            e.damage(dmg, p);
+            hurt(p, e, dmg);
         }
     }
 
@@ -283,13 +305,13 @@ public final class AbilityEffects {
         if (variant == 1) {
             p.getWorld().spawnParticle(Particle.SWEEP_ATTACK, p.getLocation().add(0, 1, 0), 6, 1.5, 0.5, 1.5, 0);
             for (LivingEntity e : enemiesNear(p, p.getLocation(), 3.5)) {
-                e.damage(dmg * 0.8, p);
+                hurt(p, e, dmg * 0.8);
             }
         } else {
             p.getWorld().spawnParticle(Particle.SWEEP_ATTACK, eye.clone().add(d.clone().multiply(2)), 1);
             for (LivingEntity e : enemiesNear(p, p.getLocation(), 4.5)) {
                 if (inFront(d, eye, e, 0.4)) {
-                    e.damage(dmg, p);
+                    hurt(p, e, dmg);
                 }
             }
         }
@@ -301,7 +323,7 @@ public final class AbilityEffects {
             Location c = p.getLocation();
             c.getWorld().spawnParticle(Particle.SPELL_WITCH, c.clone().add(0, 1, 0), 60, 4, 1, 4, 0);
             for (LivingEntity e : enemiesNear(p, c, 9)) {
-                e.damage(dmg * 2.0, p);
+                hurt(p, e, dmg * 2.0);
             }
             return;
         }
@@ -318,7 +340,7 @@ public final class AbilityEffects {
                 c.getWorld().spawnParticle(Particle.SPELL_WITCH, c.clone().add(0, 1, 0), 6, 0.5, 0.5, 0.5, 0);
                 if (ticks % 20 == 0) {
                     for (LivingEntity e : enemiesNear(p, c, 7)) {
-                        e.damage(dmg, p);
+                        hurt(p, e, dmg);
                     }
                 }
                 ticks++;
@@ -337,7 +359,7 @@ public final class AbilityEffects {
             hit.addAll(enemiesNear(p, point, 2.5));
         }
         for (LivingEntity e : hit) {
-            e.damage(dmg, p);
+            hurt(p, e, dmg);
         }
     }
 
@@ -406,7 +428,7 @@ public final class AbilityEffects {
                             continue;
                         }
                         e.setVelocity(push.normalize().multiply(1.0).setY(0.3));
-                        e.damage(dmg * 0.25, p);
+                        hurt(p, e, dmg * 0.25);
                     }
                 } else {
                     if (ticks % 20 != 0) {
@@ -415,7 +437,7 @@ public final class AbilityEffects {
                     c.getWorld().spawnParticle(Particle.PORTAL, c, 40, 3, 1, 3, 0.2);
                     for (LivingEntity e : enemiesNear(p, c, 5)) {
                         e.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 50, 2));
-                        e.damage(dmg * 0.5, p);
+                        hurt(p, e, dmg * 0.5);
                     }
                 }
             }
@@ -454,7 +476,7 @@ public final class AbilityEffects {
                 }
             }, 400L);
         }
-        target.damage(dmg * 0.5, p);
+        hurt(p, target, dmg * 0.5);
     }
 
     // Strike: one lightning bolt with a short slow. Storm: three bolts, one per second.
@@ -464,7 +486,7 @@ public final class AbilityEffects {
         }
         if (variant != 1) {
             target.getWorld().strikeLightning(target.getLocation());
-            target.damage(dmg, p);
+            hurt(p, target, dmg);
             target.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 40, 4));
             return;
         }
@@ -478,7 +500,7 @@ public final class AbilityEffects {
                     return;
                 }
                 target.getWorld().strikeLightning(target.getLocation());
-                target.damage(dmg * 0.6, p);
+                hurt(p, target, dmg * 0.6);
                 strikes++;
             }
         }.runTaskTimer(plugin, 0L, 20L);
@@ -519,7 +541,7 @@ public final class AbilityEffects {
                     Location land = p.getLocation();
                     land.getWorld().spawnParticle(Particle.CLOUD, land, 30, 1, 0.2, 1, 0);
                     for (LivingEntity e : enemiesNear(p, land, radius)) {
-                        e.damage(power, p);
+                        hurt(p, e, power);
                     }
                     cancel();
                 }
@@ -545,7 +567,7 @@ public final class AbilityEffects {
         }
         if (nearest != null) {
             golem.setTarget(nearest);
-            nearest.damage(dmg, p);
+            hurt(p, nearest, dmg);
         }
 
         final IronGolem g = golem;
@@ -643,7 +665,7 @@ public final class AbilityEffects {
                         if (variant == 1) {
                             e.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 50, 2));
                             e.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 50, 0));
-                            e.damage(dmg * 0.3, p);
+                            hurt(p, e, dmg * 0.3);
                         } else {
                             e.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 50, 0));
                             jackpotHit(p, e, dmg * 0.8);
@@ -656,7 +678,7 @@ public final class AbilityEffects {
     }
 
     // Awakening: an instant big roll on everything nearby, then 10 seconds where
-    // every hit you land rolls again (CombatListener checks isRushing).
+    // every melee hit you land rolls again (CombatListener checks isRushing).
     private static void jackpotRush(Player p, double dmg) {
         RUSH_UNTIL.put(p.getUniqueId(), System.currentTimeMillis() + 10_000L);
         Location c = p.getLocation();
