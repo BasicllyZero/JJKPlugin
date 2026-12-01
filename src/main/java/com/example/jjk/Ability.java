@@ -20,7 +20,13 @@ public enum Ability {
     DIVINE_DOGS("dogs", "Divine Dogs", "tenshadows", 1, false, 15, 5.0, 4.0, "Pack", "Hunt"),
     NUE("nue", "Nue", "tenshadows", 5, false, 20, 4.0, 7.0, "Strike", "Storm"),
     TOAD("toad", "Toad", "tenshadows", 10, false, 15, 5.0, 6.0, "Leap", "Slam"),
-    MAHORAGA("mahoraga", "Mahoraga", "tenshadows", 50, true, 150, 30.0, 12.0);
+    MAHORAGA("mahoraga", "Mahoraga", "tenshadows", 50, true, 150, 30.0, 12.0),
+
+    // Hakari: Jackpot
+    SLOT_STRIKE("slots", "Slot Strike", "hakari", 1, false, 15, 4.0, 6.0, "Triple", "Burst"),
+    LUCKY_SEVEN("seven", "Lucky Seven", "hakari", 5, false, 30, 8.0, 9.0, "Spread", "Pierce"),
+    JACKPOT_DOMAIN("domain", "Jackpot Domain", "hakari", 10, false, 45, 14.0, 5.0, "Spin", "Lock"),
+    JACKPOT_RUSH("rush", "Jackpot Rush", "hakari", 50, true, 110, 30.0, 10.0);
 
     private final String key;
     private final String displayName;
