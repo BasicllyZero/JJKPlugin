@@ -3,9 +3,9 @@ package com.example.jjk;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,6 +25,8 @@ public class ItemManager {
                 return "Gojo: Limitless";
             case "tenshadows":
                 return "Ten Shadows: Shadow Summons";
+            case "hakari":
+                return "Hakari: Jackpot";
             default:
                 return key;
         }
@@ -39,6 +41,7 @@ public class ItemManager {
         lore.add(ChatColor.GRAY + "Owner: " + owner.getName());
         lore.add(ChatColor.GRAY + "Right-click: use ability");
         lore.add(ChatColor.GRAY + "Shift + right-click: switch ability");
+        lore.add(ChatColor.GRAY + "F: change variant");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
