@@ -47,6 +47,8 @@ public class DataManager {
             d.setNightKills(s.getInt("night-kills", 0));
             d.setJukeboxMillis(s.getLong("jukebox-millis", 0L));
             d.setGambleUnlocked(s.getBoolean("gamble-unlocked", false));
+            d.setHakariFightDone(s.getBoolean("hakari-fight-done", false));
+            d.setHakariDiamondsDone(s.getBoolean("hakari-diamonds-done", false));
             for (String c : PlayerData.CHARACTER_KEYS) {
                 String base = "characters." + c + ".";
                 d.setUnlocked(c, s.getBoolean(base + "unlocked", false));
@@ -77,6 +79,8 @@ public class DataManager {
             yml.set(base + ".night-kills", d.getNightKills());
             yml.set(base + ".jukebox-millis", d.getJukeboxMillis());
             yml.set(base + ".gamble-unlocked", d.isGambleUnlocked());
+            yml.set(base + ".hakari-fight-done", d.isHakariFightDone());
+            yml.set(base + ".hakari-diamonds-done", d.isHakariDiamondsDone());
             for (String c : PlayerData.CHARACTER_KEYS) {
                 String cbase = base + ".characters." + c;
                 yml.set(cbase + ".unlocked", d.isUnlocked(c));
