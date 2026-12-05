@@ -20,6 +20,7 @@ public class PlayerData {
     private boolean hakariDiamondsDone; // Hakari: had 64 Diamonds at least once
     private double energy = 100.0;     // runtime only
     private double focus = 0.0;        // runtime only
+    private long lastCombatMillis;     // runtime only: last hit or cast, Output decays after a quiet spell
 
     private final Map<String, Boolean> unlocked = new HashMap<>();
     private final Map<String, Integer> levels = new HashMap<>();
@@ -114,6 +115,15 @@ public class PlayerData {
 
     public void setFocus(double focus) {
         this.focus = Math.max(0, Math.min(Stats.MAX_FOCUS, focus));
+    }
+
+    public long getLastCombatMillis() {
+        return lastCombatMillis;
+    }
+
+    // Call whenever the player hits something or casts an ability
+    public void markCombat() {
+        this.lastCombatMillis = System.currentTimeMillis();
     }
 
     public boolean isUnlocked(String character) {

@@ -191,6 +191,7 @@ public class AbilityManager {
         pd.setOutput(charKey, pd.getOutput(charKey) + OUTPUT_PER_CAST);
         cooldownUntil.put(key(p, a), now + (long) cdMs);
         lastAbility.put(p.getUniqueId(), now);
+        pd.markCombat();
 
         AbilityEffects.run(plugin, a, p, target, variant, dmg);
         plugin.grantXp(p, plugin.getConfig().getInt("xp.ability-use", 5));

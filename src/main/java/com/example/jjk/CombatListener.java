@@ -39,10 +39,22 @@ public class CombatListener implements Listener {
         this.data = data;
     }
 
-    // Runs once a second. Players who stand still for 3 seconds gain Focus.
+    // Runs once a second. Output decays after a quiet spell, and players who stand still for 3 seconds gain Focus.
     public void tick() {
+        long nowMs = System.currentTimeMillis();
+        long decayDelayMs = (long) (plugin.getConfig().getDouble("output.decay-delay-seconds", 10) * 1000);
+        double decayPerSecond = plugin.getConfig().getDouble("output.decay-per-second", 3.0);
+
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
+
+            PlayerData decayData = data.get(p);
+            String charKey = decayData.getCurrent();
+            if (!charKey.isEmpty() && decayData.getOutput(charKey) > 0
+                    && nowMs - decayData.getLastCombatMillis() >= decayDelayMs) {
+                decayData.setOutput(charKey, decayData.getOutput(charKey) - decayPerSecond);
+            }
+
             Location now = p.getLocation();
             Location before = lastPos.get(id);
             boolean still = before != null
@@ -110,6 +122,7 @@ public class CombatListener implements Listener {
         }
 
         pd.setOutput(key, pd.getOutput(key) + OUTPUT_PER_HIT);
+        pd.markCombat();
     }
 
     private boolean isOwnMahoraga(Entity e) {

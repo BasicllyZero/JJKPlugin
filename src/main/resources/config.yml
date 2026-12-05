@@ -7,6 +7,12 @@ energy:
   regen-idle-per-second: 2.0
   idle-after-seconds: 5
 
+output:
+  # Output drains once you stop hitting or casting for decay-delay-seconds.
+  # At 3 per second, full Output (100) drains to 0 in about 33 seconds.
+  decay-delay-seconds: 10
+  decay-per-second: 3.0
+
 xp:
   ability-use: 5
   mob-kill: 10
@@ -22,7 +28,7 @@ unlocks:
   tenshadows-wolves-needed: 2
   tenshadows-night-kills-needed: 5
 
-# Hakari (Jackpot). Used by JackpotListener, which is not in yet.
+# Hakari (Jackpot). Used by JackpotListener.
 hakari:
   totem-fight-seconds: 77.7
   jukebox-seconds: 251

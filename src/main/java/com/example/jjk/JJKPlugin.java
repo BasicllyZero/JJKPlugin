@@ -331,6 +331,7 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         }
         PlayerData pd = dataManager.get(target);
         pd.setOutput(key, value);
+        pd.markCombat(); // so the Output you just set doesn't start decaying straight away
         target.sendMessage(ChatColor.GOLD + ItemManager.characterName(key) + " Output is now "
                 + (int) pd.getOutput(key) + ".");
         if (target != p) {
@@ -345,6 +346,8 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         if (key.isEmpty() || !pd.isUnlocked(key)) {
             return;
         }
+        // Clears any old Netherstar first, so keepInventory or a double respawn can't duplicate it
+        itemManager.removeCharacterItems(p);
         ItemStack item = itemManager.createCharacterItem(p, key);
         Map<Integer, ItemStack> left = p.getInventory().addItem(item);
         for (ItemStack overflow : left.values()) {
@@ -396,16 +399,22 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    // F (swap hands) cycles the variant of the current ability while holding the Netherstar
+    // F (swap hands) cycles the variant of the current ability while the Netherstar is in either hand.
+    // The swap itself is always cancelled, so the Netherstar never ends up in the off hand.
     @EventHandler
     public void onSwap(PlayerSwapHandItemsEvent event) {
-        ItemStack held = event.getMainHandItem();
-        if (!itemManager.isCharacterItem(held)) {
+        ItemStack star = null;
+        if (itemManager.isCharacterItem(event.getMainHandItem())) {
+            star = event.getMainHandItem();
+        } else if (itemManager.isCharacterItem(event.getOffHandItem())) {
+            star = event.getOffHandItem();
+        }
+        if (star == null) {
             return;
         }
         event.setCancelled(true);
         Player p = event.getPlayer();
-        if (itemManager.isOwnedBy(held, p)) {
+        if (itemManager.isOwnedBy(star, p)) {
             abilityManager.cycleVariant(p);
         }
     }
