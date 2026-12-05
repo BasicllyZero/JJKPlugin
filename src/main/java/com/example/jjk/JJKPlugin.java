@@ -58,8 +58,10 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         // Survival XP check and Focus charging, every second
         Bukkit.getScheduler().runTaskTimer(this, unlockListener::tick, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, combatListener::tick, 20L, 20L);
-        // Autosave every 5 minutes
+        // Autosave every 5 minutes (also rewrites savedata)
         Bukkit.getScheduler().runTaskTimer(this, dataManager::save, 6000L, 6000L);
+        // Picks up an uploaded -savedata file while the server is running, every 10 seconds
+        Bukkit.getScheduler().runTaskTimer(this, () -> dataManager.checkImport(), 200L, 200L);
 
         getLogger().info("JJKPlugin enabled.");
     }
@@ -141,6 +143,17 @@ public class JJKPlugin extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        // /jjk import also works from the console
+        if (command.getName().equalsIgnoreCase("jjk") && args.length > 0 && args[0].equalsIgnoreCase("import")) {
+            if (!sender.isOp()) {
+                sender.sendMessage(ChatColor.RED + "Admins only.");
+                return true;
+            }
+            String result = dataManager.checkImport();
+            sender.sendMessage(result != null ? result
+                    : "No -savedata file found in plugins/JJKPlugin. Upload your backup there, named -savedata.");
+            return true;
+        }
         if (!(sender instanceof Player)) {
             sender.sendMessage("Players only.");
             return true;
@@ -182,6 +195,7 @@ public class JJKPlugin extends JavaPlugin implements Listener {
         p.sendMessage(ChatColor.GRAY + "/jjk unlock [player] <character>  (admin)");
         p.sendMessage(ChatColor.GRAY + "/jjk level [player] <character> <1-100>  (admin)");
         p.sendMessage(ChatColor.GRAY + "/jjk output [player] <character> <0-100>  (admin)");
+        p.sendMessage(ChatColor.GRAY + "/jjk import  (admin: import an uploaded -savedata file)");
         p.sendMessage(ChatColor.GRAY + "/gamble  (after Hakari's requirements are done)");
     }
 
